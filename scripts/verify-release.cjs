@@ -52,7 +52,8 @@ check('Showcase has six descriptive actions, one link per card and visible fille
  assert(container.innerHTML.includes('architect-studio-showcase'));
  for(const [lang,label] of [['zh','進入 Ring Studio'],['en','Open Ring Studio']]){
    sandbox.window.FlowDemoCards.render(container,lang);
-   assert(container.innerHTML.includes('id="aurelle-showcase"'));
+   const card=container.innerHTML.match(/<article id="aurelle-showcase"[^>]*>[\s\S]*?<\/article>/);
+   assert(card?.[0].includes('id="aurelle-case"'));
    assert(container.innerHTML.includes(label));
    assert.equal((container.innerHTML.match(/href="\/demo\/aurelle\/"/g)||[]).length,1);
  }
@@ -69,10 +70,15 @@ check('Homepage publishes the same cards, prices and FAQs before JavaScript enha
  assert(home.includes('<div id="faq-list"><details>'));
  assert(home.includes('name="google-adsense-account" content="ca-pub-8769011123659282"'));
 });
-check('Aurelle case and showcase lead to the self-contained ring studio',()=>{
+check('Aurelle appears only in Showcase, and the old case link still resolves there',()=>{
  const prefix='/demo/aurelle/',app=path.join(root,prefix.slice(1)),page=fs.readFileSync(path.join(app,'index.html'),'utf8');
- assert(home.includes('id="aurelle-case"'));assert(home.includes('id="aurelle-showcase"'));
- assert(home.slice(home.indexOf('id="work"'),home.indexOf('id="outcome-estimator"')).includes('href="'+prefix+'"'));
+ const card=home.match(/<article id="aurelle-showcase"[^>]*>[\s\S]*?<\/article>/);
+ assert(card?.[0].includes('id="aurelle-case"'));assert(card[0].includes('href="'+prefix+'"'));
+ assert.equal((home.match(/href="\/demo\/aurelle\/"/g)||[]).length,1);
+ assert.equal((home.match(/id="aurelle-case"/g)||[]).length,1);
+ assert(!home.includes('id="cases-title"'));assert(!home.includes('aurelle-case-note'));
+ const impact=home.match(/<section id="work"[^>]*>[\s\S]*?<\/section>/);
+ assert(impact?.[0].includes('aria-labelledby="work-title"'));assert(impact[0].includes('id="outcome-estimator"'));
  assert(page.includes('content="noindex,nofollow"'));assert(page.includes('href="/#aurelle-case"'));
  const bundle=page.match(/src="(\/demo\/aurelle\/bundle\/[^"]+\.js)"/);
  assert(bundle);const code=fs.readFileSync(path.join(root,bundle[1].slice(1)),'utf8');
