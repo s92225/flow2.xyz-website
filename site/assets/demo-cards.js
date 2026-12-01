@@ -23,7 +23,7 @@
     const body=en?'Turn the ring in 3D, compare metals on two surfaces and save your own design.':'轉動戒指，比較不同底色下的金屬反光，儲存自己的設計。';
     const action=en?'Open Ring Studio':'進入 Ring Studio';
     const alt=en?'Aurelle’s oval solitaire on forest green velvet beside diamond-cut and carat controls.':'Aurelle 橢圓鑽戒置於深綠絨面，旁邊可選擇切割和克拉。';
-    return `<article id="aurelle-showcase" class="demo-entry aurelle-feature" data-demo-entry><div class="demo-entry-head"><span class="demo-number">06</span><h3>${title}</h3><p>${body}</p></div><a class="demo-launch" href="/demo/aurelle/" aria-label="${action} — Aurelle"><div class="demo-art-link demo-shot"><img src="/assets/showcase/aurelle.webp" width="1440" height="900" loading="lazy" decoding="async" alt="${alt}"></div><div class="demo-entry-foot"><span class="demo-entry-cta">${action}<span aria-hidden="true">↗</span></span></div></a></article>`;
+    return `<article id="aurelle-showcase" class="demo-entry aurelle-feature" data-demo-entry><span id="aurelle-case" class="aurelle-legacy-anchor" aria-hidden="true"></span><div class="demo-entry-head"><span class="demo-number">06</span><h3>${title}</h3><p>${body}</p></div><a class="demo-launch" href="/demo/aurelle/" aria-label="${action} — Aurelle"><div class="demo-art-link demo-shot"><img src="/assets/showcase/aurelle.webp" width="1440" height="900" loading="lazy" decoding="async" alt="${alt}"></div><div class="demo-entry-foot"><span class="demo-entry-cta">${action}<span aria-hidden="true">↗</span></span></div></a></article>`;
   }
   window.FlowDemoCards={render(container,locale){
     const en=locale==='en';
