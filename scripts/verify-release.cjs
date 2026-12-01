@@ -41,15 +41,21 @@ check('Calendar control is icon-only, labelled and sized for touch',()=>{
 check('Contact uses the owner-confirmed WhatsApp number with an email fallback',()=>{
  const js=fs.readFileSync(path.join(root,'assets/simple.js'),'utf8');assert(js.includes('https://wa.me/85263111207?text='));assert(js.includes('mailto:info@flow2.xyz'));assert(!js.includes('85200000000'));
 });
-check('Showcase has five descriptive actions, one link per card and visible filled CTAs',()=>{
+check('Showcase has six descriptive actions, one link per card and visible filled CTAs',()=>{
  assert(home.includes('data-copy="services.title">Showcase</h2>'));
  const sandbox={window:{},IntersectionObserver:class{observe(){} disconnect(){}}};
  require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'assets/demo-cards.js'),'utf8'),sandbox);
  const container={innerHTML:'',querySelectorAll(){return []}};
  sandbox.window.FlowDemoCards.render(container,'zh');
- assert.equal((container.innerHTML.match(/<a /g)||[]).length,5);
+ assert.equal((container.innerHTML.match(/<a /g)||[]).length,6);
  for(const label of ['試用排班系統','試用瑜伽預約','開啟餐廳助手','試用外展工作台'])assert(container.innerHTML.includes(label));
  assert(container.innerHTML.includes('architect-studio-showcase'));
+ for(const [lang,label] of [['zh','進入 Ring Studio'],['en','Open Ring Studio']]){
+   sandbox.window.FlowDemoCards.render(container,lang);
+   assert(container.innerHTML.includes('id="aurelle-showcase"'));
+   assert(container.innerHTML.includes(label));
+   assert.equal((container.innerHTML.match(/href="\/demo\/aurelle\/"/g)||[]).length,1);
+ }
  assert(fs.readFileSync(path.join(root,'assets/demo-cards.css'),'utf8').includes('min-height:48px'));
 });
 check('Original guides, business information and privacy pages are public, canonical and linked',()=>{
@@ -58,10 +64,25 @@ check('Original guides, business information and privacy pages are public, canon
  for(const link of ['/guides','/about','/contact','/privacy'])assert(home.includes('href="'+link+'"'));
 });
 check('Homepage publishes the same cards, prices and FAQs before JavaScript enhancement',()=>{
- assert.equal((home.match(/class="demo-launch"/g)||[]).length,5);
+ assert.equal((home.match(/class="demo-launch"/g)||[]).length,6);
  assert.equal((home.match(/class="price-card /g)||[]).length,3);
  assert(home.includes('<div id="faq-list"><details>'));
  assert(home.includes('name="google-adsense-account" content="ca-pub-8769011123659282"'));
+});
+check('Aurelle case and showcase lead to the self-contained ring studio',()=>{
+ const prefix='/demo/aurelle/',app=path.join(root,prefix.slice(1)),page=fs.readFileSync(path.join(app,'index.html'),'utf8');
+ assert(home.includes('id="aurelle-case"'));assert(home.includes('id="aurelle-showcase"'));
+ assert(home.slice(home.indexOf('id="work"'),home.indexOf('id="outcome-estimator"')).includes('href="'+prefix+'"'));
+ assert(page.includes('content="noindex,nofollow"'));assert(page.includes('href="/#aurelle-case"'));
+ const bundle=page.match(/src="(\/demo\/aurelle\/bundle\/[^"]+\.js)"/);
+ assert(bundle);const code=fs.readFileSync(path.join(root,bundle[1].slice(1)),'utf8');
+ assert(!/aurelle\.example|127\.0\.0\.1|localhost:\d+/.test(page+code));
+ for(const setting of ['solitaire','trilogy','pave'])for(const cut of ['round','oval','emerald','pear']){
+   const id=setting+'-'+cut;
+   for(const file of ['rings/'+id+'.glb','heads/'+id+'.head','fit/'+id+'.fit','floors/'+id+'.png','floors/'+id+'-transport.png'])
+     assert(fs.statSync(path.join(app,'assets',file)).size>100,file);
+ }
+ for(const file of ['assets/surfaces/forest-nap.webp','assets/lights/softbox.hdr','assets/lights/softbox-compact.hdr','third-party/mobicat-LICENSE.txt','third-party/three-LICENSE.txt','third-party/manrope-OFL.txt'])assert(fs.existsSync(path.join(app,file)),file);
 });
 check('No live advertising or analytics runtime is silently introduced',()=>{
  for(const name of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith('.html'))){const html=fs.readFileSync(path.join(root,name),'utf8');assert(!/<script[^>]+src=["'][^"']*(googlesyndication|googletagmanager|google-analytics)/i.test(html),name);}

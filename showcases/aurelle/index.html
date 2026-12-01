@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="theme-color" content="#faf9f5" />
+  <meta name="description" content="Aurelle. Diamond rings, made personal. Explore your setting, find your cut and start a conversation about a ring that is yours." />
+  <meta property="og:title" content="Aurelle | Ring studio" />
+  <meta property="og:description" content="Diamond rings, made personal. Find your cut and create your own combination with Aurelle." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/demo/aurelle/assets/editorial/solitaire.jpg" />
+  <title>Aurelle | Diamond rings, made personal</title>
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=boska%40400&amp;display=swap" referrerpolicy="no-referrer" />
+  <link rel="preload" href="/assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23161c1a'/%3E%3Ctext x='32' y='46' text-anchor='middle' fill='%23e3e2da' font-family='Georgia' font-size='52'%3Ea%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="wordmark" href="#" aria-label="Aurelle home">Aurelle</a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+      <a href="#rings">Collection</a><a href="#create">Ring studio</a>
+      <button type="button" class="button button-jade nav-enquire" data-enquire>Enquire ↗</button>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="atelier" id="create" data-ui aria-labelledby="current-ring-name">
+      <div class="atelier-gallery">
+        <div class="ring-stage" data-surface="pine">
+          <canvas id="ring-canvas" tabindex="0" aria-label="Interactive diamond ring. Drag or use the arrow keys to rotate."></canvas>
+          <div class="studio-loading" id="studio-loading" role="status"><span class="loading-ring" aria-hidden="true"></span><p id="studio-status">Bringing your ring to light…</p><button type="button" class="text-link" id="studio-retry" hidden>Try again</button></div>
+          <div class="studio-view-controls"><button id="spin-ring" type="button" aria-pressed="false" aria-label="Rotate ring automatically">Rotate</button><button id="reset-ring" type="button">Reset view</button></div>
+          <span class="drag-hint" id="drag-hint"><svg aria-hidden="true"><use href="/assets/studio-icons.svg#turn"/></svg> Drag to rotate</span>
+        </div>
+        <div class="atelier-caption"><div><h1 id="current-ring-name">The Solé</h1><p id="current-ring-description">Oval diamond · 18k yellow gold</p></div>
+          <fieldset class="surface-options" id="viewing-surface"><legend>Viewing surface</legend>
+            <label><input type="radio" name="surface" value="pine" checked><span><i class="forest-dot"></i>Forest green</span></label>
+            <label><input type="radio" name="surface" value="chalk"><span><i class="ivory-dot"></i>Warm ivory</span></label>
+          </fieldset>
+        </div>
+      </div>
+      <div class="atelier-panel">
+        <div class="studio-steps" role="group" aria-label="Customisation steps"><button type="button" data-step="setting" aria-controls="step-setting" aria-pressed="false"><em>01</em>Setting</button><button type="button" data-step="diamond" aria-controls="step-diamond" aria-pressed="true"><em>02</em>Diamond</button><button type="button" data-step="metal" aria-controls="step-metal" aria-pressed="false"><em>03</em>Metal</button></div>
+        <div id="design-controls">
+          <div id="step-setting" data-panel="setting" hidden><fieldset><legend>Setting</legend><div class="atelier-options" id="setting-options"><button type="button" data-setting="solitaire" aria-pressed="true">Solitaire</button><button type="button" data-setting="trilogy" aria-pressed="false">Three-stone</button><button type="button" data-setting="pave" aria-pressed="false">Pavé</button></div></fieldset></div>
+          <div id="step-diamond" data-panel="diamond"><fieldset><legend>Diamond cut</legend><div class="atelier-options cuts" id="cut-options"><button type="button" data-cut="round" aria-pressed="false"><svg aria-hidden="true"><use href="/assets/studio-icons.svg#round"/></svg>Round</button><button type="button" data-cut="oval" aria-pressed="true"><svg aria-hidden="true"><use href="/assets/studio-icons.svg#oval"/></svg>Oval</button><button type="button" data-cut="emerald" aria-pressed="false"><svg aria-hidden="true"><use href="/assets/studio-icons.svg#emerald"/></svg>Emerald</button><button type="button" data-cut="pear" aria-pressed="false"><svg aria-hidden="true"><use href="/assets/studio-icons.svg#pear"/></svg>Pear</button></div></fieldset><p id="cut-description" class="cut-description">Oval / An elongated silhouette with softly rounded ends.</p>
+            <div class="weight"><label for="carats">Carat weight</label><output id="carat-display" for="carats">1.50 ct</output><input id="carats" type="range" min="0.5" max="3" step="0.05" value="1.5"><div class="weight-ends"><span>0.50 ct</span><span>3.00 ct</span></div></div>
+          </div>
+          <div id="step-metal" data-panel="metal" hidden><fieldset><legend>Precious metal</legend><div class="atelier-options metal-picks"><button type="button" data-metal="yellow-gold" aria-pressed="true"><i class="swatch-gold"></i>Yellow gold</button><button type="button" data-metal="platinum" aria-pressed="false"><i class="swatch-platinum"></i>Platinum</button><button type="button" data-metal="rose-gold" aria-pressed="false"><i class="swatch-rose"></i>Rose gold</button></div></fieldset></div>
+        </div>
+        <dl class="ring-summary"><div><dt>Setting</dt><dd id="setting-label">Solitaire</dd></div><div><dt>Metal</dt><dd id="metal-label">18k yellow gold</dd></div></dl>
+        <button type="button" id="step-next" class="atelier-next">Choose metal</button>
+        <button type="button" id="share-design" class="studio-share">Save this design</button>
+        <p class="studio-feedback" id="studio-feedback" role="status" aria-live="polite"></p>
+        <noscript><p>Turn on JavaScript to customise your ring in 3D, or explore the collection below.</p></noscript>
+      </div>
+    </section>
+    <section id="rings" class="catalogue page-section" aria-labelledby="collection-heading">
+      <header class="section-heading">
+        <h2 id="collection-heading">The collection</h2>
+        <p>Choose a setting to open it in the ring studio.</p>
+      </header>
+      <div class="catalogue-grid">
+        <article>
+          <a class="catalogue-link" href="#create" data-explore="solitaire" aria-label="Customise The Solé, oval solitaire in 18k yellow gold">
+            <div class="catalogue-image"><img src="/assets/editorial/solitaire.jpg" alt="Oval diamond held in a four-claw yellow gold setting" width="1200" height="1000" loading="lazy"></div>
+            <div class="catalogue-caption"><div><h3>The Solé</h3><p>Oval solitaire · 18k yellow gold</p></div><span class="catalogue-arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </article>
+        <article>
+          <a class="catalogue-link" href="#create" data-explore="trilogy" aria-label="Customise The Three, emerald-cut three-stone ring in platinum">
+            <div class="catalogue-image"><img src="/assets/editorial/trilogy.jpg" alt="Emerald-cut centre diamond flanked by two side stones in platinum" width="1200" height="1000" loading="lazy"></div>
+            <div class="catalogue-caption"><div><h3>The Three</h3><p>Emerald-cut trilogy · Platinum</p></div><span class="catalogue-arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </article>
+        <article>
+          <a class="catalogue-link" href="#create" data-explore="pave" aria-label="Customise The Lumière, round pavé ring in 18k rose gold">
+            <div class="catalogue-image"><img src="/assets/editorial/pave.jpg" alt="Round centre diamond with pavé-set shoulders in rose gold" width="1200" height="1000" loading="lazy"></div>
+            <div class="catalogue-caption"><div><h3>The Lumière</h3><p>Round pavé · 18k rose gold</p></div><span class="catalogue-arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </article>
+      </div>
+    </section>
+
+    <section id="approach" class="commission page-section" aria-labelledby="approach-heading">
+      <div class="commission-notes">
+        <h2 id="approach-heading">Commissioning a ring</h2>
+        <ol class="commission-steps">
+          <li><h3>Find the proportions</h3><p>Compare cuts and carat weights on the same band. Turn the ring to see how the stone sits in its setting.</p></li>
+          <li><h3>Keep your design</h3><p>Save a link to the combination you like. Open it again to see the same ring and viewing surface.</p></li>
+          <li><h3>Discuss the details</h3><p>Enquire with your design attached. Ring size, stone availability, price and timing can be discussed before you decide.</p></li>
+        </ol>
+      </div>
+      <figure class="detail-study"><img src="/assets/editorial/detail.jpg" alt="Side view of the gold claws holding a pear-cut diamond" width="1200" height="1000" loading="lazy"><figcaption><span>Setting detail</span><span>Pear solitaire · 18k yellow gold</span></figcaption></figure>
+    </section>
+
+    <div class="service-pair page-section">
+      <section id="questions" aria-labelledby="questions-heading">
+        <h2 id="questions-heading">Questions</h2>
+        <div class="question-list">
+          <details><summary>What does carat measure?</summary><p>Carat measures a diamond’s weight, not its width. At the same carat weight, an oval and a round diamond can cover a different area of your finger.</p></details>
+          <details><summary>Which details can I change?</summary><p>In the studio you can choose the setting, diamond cut, carat weight and metal. For another idea, describe it in your enquiry and include the design closest to it.</p></details>
+          <details><summary>Will my ring look exactly like the 3D view?</summary><p>The studio shows proportions and how a metal responds to light. The exact stone, colour and finished dimensions are confirmed separately.</p></details>
+          <details><summary>How do I request a quote?</summary><p>Choose “Enquire about your ring” and add your ring size, budget or preferred date if you know them. You’ll review the draft in your email app before sending.</p></details>
+        </div>
+      </section>
+      <section id="contact" aria-labelledby="contact-heading">
+        <h2 id="contact-heading">Ring enquiries</h2>
+        <p class="contact-intro">Have a setting in mind, or still deciding between two? Tell us what you’d like to compare.</p>
+        <div class="selected-ring"><h3>Your studio selection</h3><p id="contact-design">The Solé · Oval · 1.50 ct · 18k yellow gold</p></div>
+        <button type="button" class="button button-dark" data-enquire>Enquire about your ring <span aria-hidden="true">→</span></button>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <a href="#create" class="wordmark" aria-label="Aurelle ring studio">Aurelle</a>
+    <nav aria-label="Footer"><a href="#create">Ring studio</a><a href="#rings">Collection</a><a href="#questions">Questions</a></nav>
+    <div class="footer-note"><span>Hong Kong · By enquiry</span><a href="/#aurelle-case">Website by Flow Two ↗</a></div>
+  </footer>
+  <dialog class="enquiry-dialog" id="enquiry-dialog" aria-labelledby="enquiry-heading">
+    <div class="dialog-heading"><h2 id="enquiry-heading">Your ring enquiry</h2><button type="button" class="dialog-close" id="close-enquiry" aria-label="Close enquiry">Close <span aria-hidden="true">×</span></button></div>
+    <form id="enquiry-form">
+      <label>Your ring<input name="design" id="enquiry-design" readonly></label>
+      <div class="form-pair"><label>Your name<input name="name" autocomplete="name" required maxlength="100"></label><label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label></div>
+      <label>What would you like to discuss?<textarea name="message" rows="3" maxlength="2000" placeholder="A ring size, a preferred date, or a detail you’d like to change…"></textarea></label>
+      <p class="form-note">This opens a draft in your email app. Choose a recipient and review it before sending.</p>
+      <button type="submit" class="button button-dark">Open enquiry in email <span aria-hidden="true">→</span></button>
+      <p id="enquiry-feedback" class="form-note" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <script type="module" src="/src/storefront.js"></script>
+</body>
+</html>
