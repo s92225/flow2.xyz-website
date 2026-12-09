@@ -9,3 +9,5 @@ node_modules/
 .vercel/
 
 .vercel
+
+/site/assets/dining-assistant-ui.bundle.js
