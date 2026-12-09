@@ -1,7 +1,12 @@
 {
   "cleanUrls": true,
-  "buildCommand": "node scripts/verify-release.cjs",
+  "buildCommand": "npm run build:release && node scripts/build-public-dining.cjs",
   "outputDirectory": "site",
+  "functions": {
+    "api/dining-rag.js": { "includeFiles": "data/dining-hk/catalogue.json.gz", "maxDuration": 25 },
+    "api/dining-catalogue.js": { "includeFiles": "data/dining-hk/catalogue.json.gz" },
+    "api/dining-record.js": { "includeFiles": "data/dining-hk/catalogue.json.gz" }
+  },
   "redirects": [
     {
       "source": "/simple",
