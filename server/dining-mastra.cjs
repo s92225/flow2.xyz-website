@@ -1,6 +1,5 @@
 'use strict';
 
-const { createStep, createWorkflow } = require('@mastra/core/workflows');
 const { z } = require('zod');
 const { retrieve, createResponder, makeCard } = require('./dining-rag.cjs');
 const { createDiningIndex } = require('./dining-index.cjs');
@@ -24,7 +23,8 @@ const prepared = z.object({query:z.string(),start:z.number(),lookup:evidence,int
 const output = z.object({ filters: z.unknown(), response: z.object({ rag: z.record(z.string(), z.unknown()) }).passthrough() });
 const id = 'flow2-dining-rag';
 
-function createMastraRag(catalogue, options={}) {
+function createMastraRag(catalogue, options={}, engine=require('@mastra/core/workflows')) {
+  const {createStep,createWorkflow}=engine;
   const lookup = createDiningIndex(catalogue);
   const byId = new Map(catalogue.restaurants.map(record => [record.id, record]));
   const respond = createResponder(catalogue, options);

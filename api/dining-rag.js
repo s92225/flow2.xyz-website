@@ -64,16 +64,18 @@ module.exports=async (req,res)=>{
   if(!query||query.length>300)return reply(res,400,{error:'input'});
   try {
     const {catalogue,byId}=publicCatalogue();
-    if(!answer){
-      const key=process.env.FLOW2_DINING_DEEPSEEK_KEY;
-      answer=createMastraRag(catalogue,{generate:key?guard(deepseekGenerator(key)):undefined,
-        requestPlan:key?guard(deepseekInterpreter(key)):undefined,maxCalls:10000,maxPlans:10000});
-    }
+    const key=process.env.FLOW2_DINING_DEEPSEEK_KEY;
+    // Vercel's Node loader does not support CJS require() of the ESM locale dependencies.
+    answer??=import('@mastra/core/workflows').then(engine=>createMastraRag(catalogue,{
+      generate:key?guard(deepseekGenerator(key)):undefined,
+      requestPlan:key?guard(deepseekInterpreter(key)):undefined,maxCalls:10000,maxPlans:10000,
+    },engine));
+    const run=await answer;
     const previousSources=Array.isArray(payload.previousSources)?payload.previousSources.slice(0,4).map(id=>typeof id==='string'&&byId.has(id)?id:''):[];
     // Every deployment URL uses the same project rule and bucket; preview aliases may be login-protected.
     const headers=new Headers({host:'flow2.xyz'});
     for(const name of ['x-real-ip','x-forwarded-for'])if(typeof req.headers[name]==='string')headers.set(name,req.headers[name]);
     const request=new Request('https://'+host+'/api/dining-rag',{method:'POST',headers});
-    return await context.run({request},async()=>reply(res,200,await answer({query,previous:payload.previous,previousSources,preset:payload.preset===true})));
+    return await context.run({request},async()=>reply(res,200,await run({query,previous:payload.previous,previousSources,preset:payload.preset===true})));
   } catch {return reply(res,500,{error:'dining_unavailable'});}
 };
