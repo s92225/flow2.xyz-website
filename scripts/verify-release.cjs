@@ -3,6 +3,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'../site'),hashes=require('./preserved-public-hashes.json'),crypto=require('node:crypto');
 const home=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const demos=fs.readFileSync(path.join(root,'demos.html'),'utf8');
+const ga4Tag='<script defer src="/assets/ga4.js"></script>';
+const ga4Pages=new Set(['index.html','guides.html','about.html','contact.html',...['whatsapp-roster','yoga-booking','restaurant-knowledge-base','outreach-attribution'].map(s=>'guides/'+s+'.html')]);
 let checks=0;
 function check(name,run){run();checks++;console.log('PASS '+name);}
 check('Owner-authorized Search Console verification remains in the public homepage head',()=>{
@@ -68,7 +70,7 @@ check('Showcase has six descriptive actions, one link per card and visible fille
 });
 check('Original guides, business information and privacy pages are public, canonical and linked',()=>{
  const pages=['guides.html','about.html','contact.html','privacy.html',...['whatsapp-roster','yoga-booking','restaurant-knowledge-base','outreach-attribution'].map(s=>'guides/'+s+'.html')];
- for(const file of pages){const html=fs.readFileSync(path.join(root,file),'utf8');assert.equal((html.match(/<h1>/g)||[]).length,1,file);assert(html.includes('content="index,follow"'),file);assert(html.includes('rel="canonical"'),file);assert(html.includes('name="google-adsense-account" content="ca-pub-8769011123659282"'),file);assert(!/<script[^>]+src=/i.test(html),file);}
+ for(const file of pages){const html=fs.readFileSync(path.join(root,file),'utf8');assert.equal((html.match(/<h1>/g)||[]).length,1,file);assert(html.includes('content="index,follow"'),file);assert(html.includes('rel="canonical"'),file);assert(html.includes('name="google-adsense-account" content="ca-pub-8769011123659282"'),file);assert(!/<script[^>]+src=/i.test(html.replace(ga4Tag,'')),file);}
  for(const link of ['/guides','/about','/contact','/privacy'])assert(home.includes('href="'+link+'"'));
 });
 check('Homepage publishes the same cards, prices and FAQs before JavaScript enhancement',()=>{
@@ -97,9 +99,46 @@ check('Aurelle appears only in Showcase, and the old case link still resolves th
  }
  for(const file of ['assets/surfaces/forest-nap.webp','assets/lights/softbox.hdr','assets/lights/softbox-compact.hdr','third-party/mobicat-LICENSE.txt','third-party/three-LICENSE.txt','third-party/manrope-OFL.txt'])assert(fs.existsSync(path.join(app,file)),file);
 });
-check('No live advertising or analytics runtime is silently introduced',()=>{
- for(const name of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith('.html'))){const html=fs.readFileSync(path.join(root,name),'utf8');assert(!/<script[^>]+src=["'][^"']*(googlesyndication|googletagmanager|google-analytics)/i.test(html),name);}
+check('Only approved marketing pages load GA4; no HTML loads a Google ads or tracking script directly',()=>{
+ for(const name of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith('.html'))){
+  const html=fs.readFileSync(path.join(root,name),'utf8'),tracked=ga4Pages.has(name.replaceAll(path.sep,'/'));
+  assert.equal(html.split(ga4Tag).length-1,tracked?1:0,name);
+  if(tracked)assert(html.split('</head>')[0].includes(ga4Tag),name);
+  assert(!/<script[^>]+src=["'][^"']*(googlesyndication|googletagmanager|google-analytics)/i.test(html),name);
+ }
  const policy=fs.readFileSync(path.join(root,'privacy.html'),'utf8');assert(policy.includes('flow2-interactive-lab-v2'));assert(policy.includes('未載入 AdSense 廣告腳本'));
+ assert(policy.includes('Google Analytics 4（GA4）')&&!policy.includes('目前主網站沒有載入 Google Analytics'));
+});
+check('GA4 queues one page view configuration on production and sends no query strings or ad signals',()=>{
+ const code=fs.readFileSync(path.join(root,'assets/ga4.js'),'utf8');
+ const run=href=>{
+  const appended=[],window={location:new URL(href)},document={
+   referrer:'https://example.com/contact?email=visitor@example.com#form',
+   createElement(name){assert.equal(name,'script');return {};},
+   head:{append(tag){appended.push(tag);}},
+  };
+  require('node:vm').runInNewContext(code,{window,document,URL});
+  return {appended,commands:Array.from(window.dataLayer??[],entry=>Array.from(entry))};
+ };
+ for(const origin of ['https://flow2.xyz','https://www.flow2.xyz']){
+  const {appended,commands}=run(origin+'/guides/whatsapp-roster?email=visitor@example.com#test');
+  assert.equal(appended.length,1);
+  assert.equal(appended[0].src,'https://www.googletagmanager.com/gtag/js?id=G-94W00P9DZ8');
+  assert.equal(appended[0].async,true);
+  assert.deepEqual(commands.map(([command])=>command),['consent','js','config']);
+  assert.equal(commands[0][1],'default');
+  for(const key of ['ad_storage','ad_user_data','ad_personalization'])assert.equal(commands[0][2][key],'denied');
+  const [,id,config]=commands[2];
+  assert.equal(id,'G-94W00P9DZ8');
+  assert.notEqual(config.send_page_view,false);
+  assert.equal(config.allow_google_signals,false);
+  assert.equal(config.allow_ad_personalization_signals,false);
+  assert.equal(config.page_location,origin+'/guides/whatsapp-roster');
+  assert.equal(config.page_referrer,'https://example.com/');
+ }
+ for(const url of ['http://flow2.xyz/','http://localhost:5173/','https://preview.vercel.app/','https://gather.flow2.xyz/']){
+  assert.deepEqual(run(url),{appended:[],commands:[]},url);
+ }
 });
 check('Gatherly is a public product link in the footer only, with no private event URL',()=>{
  const footer=home.slice(home.indexOf('<footer'),home.indexOf('</footer>'));
