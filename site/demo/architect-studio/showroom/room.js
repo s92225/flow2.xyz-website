@@ -7,6 +7,7 @@ import {landscapeFinishes} from './grounds.js';
 import {directory} from './directory.js';
 import {byId,where} from './places.js';
 import {makeNavigation,surface,eye} from './navigation.js';
+import {routePlanner} from './route-planner.js';
 import {privacyRooms} from './privacy.js';
 import {liftRide} from './lift-ride.js';
 import {finishEnvelope} from './envelope.js';
@@ -14,6 +15,7 @@ import {setupResolution,touchDevice} from './resolution.js';
 import {qualityControls,quality} from './arrival.js';
 import {bindLook} from './look.js';
 import {bindMotionLook} from './motion-look.js';
+import {softenJoinery,softenLandscape} from './soft-edges.js';
 
 const $=id=>document.getElementById(id), en=new URLSearchParams(location.search).get('lang')==='en', t=(zh,eng)=>en?eng:zh;
 const canvas=$('room'), guide=$('guide'), text=(id,zh,eng)=>$(id).textContent=t(zh,eng);
@@ -30,7 +32,8 @@ function attr(el,key,value){if(el.getAttribute(key)!==value)el.setAttribute(key,
 let cancelWalk=()=>{},cancelLook=()=>{},releaseMotion=()=>{},keys=new Set();
 if(en){text('lift-guide','','Call the lift in any of the three lobbies. Enter when the doors open, choose a floor, then exit after arrival.');text('bath-guide','','At a bathroom door, tap the door, use the door button or press E. Guided walks open and close it for you.')}
 $('help').onclick=()=>{cancelLook();cancelWalk();keys.clear();guide.showModal()};$('closeGuide').onclick=()=>guide.close();
-const notice=(zh,eng)=>{text('notice',zh,eng);clearTimeout(notice.timer);notice.timer=setTimeout(()=>$('notice').textContent='',2400)};
+const clearNotice=()=>{clearTimeout(notice.timer);$('notice').textContent=''};
+const notice=(zh,eng,ms=2400)=>{clearNotice();text('notice',zh,eng);if(ms)notice.timer=setTimeout(clearNotice,ms)};
 function fallback(){cancelLook();releaseMotion();$('motion-controls').hidden=true;$('cover').hidden=false;$('tools').hidden=true;$('progress').hidden=true;$('stillLink').hidden=false;$('arrival-quality').closest('.pref').hidden=true;text('load','未能顯示即時 3D。可以重新載入，或先睇項目圖輯。','Live 3D is unavailable. Reload to retry, or view the project photographs.'); }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const finishes=[
@@ -50,10 +53,24 @@ function bake(m,tex,fabricFloor){
 async function start(){
  const params=new URLSearchParams(location.search),startRoom=byId[params.get('room')];
  const mobile=touchDevice(),reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'}),scene=new T.Scene(),cam=new T.PerspectiveCamera(67,1,.045,140);
+ const r=new T.WebGLRenderer({canvas,antialias:!mobile&&quality.mode!=='smooth',powerPreference:mobile?'default':'high-performance'}),scene=new T.Scene(),cam=new T.PerspectiveCamera(67,1,.045,140);
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.03;
  r.shadowMap.enabled=true;r.shadowMap.type=quality.mode==='smooth'?T.BasicShadowMap:T.PCFShadowMap;r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
  const dirty=()=>{redraw=true};let redraw=true;
+ let holdLook=()=>false,lastTurn=-Infinity,ambientShadow=false;
+ const looking=()=>holdLook()||performance.now()-lastTurn<165;
+ const gap=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+ const urgentOutside=()=>!$('cover').hidden;
+ async function quiet(urgent){
+  while($('cover').hidden&&!urgent()&&(document.hidden||looking()))await gap(84);
+ }
+ const refreshAmbientShadow=()=>{ambientShadow=true;dirty()};
+ async function precompile(group){
+  if(!r.extensions.has('KHR_parallel_shader_compile'))return;
+  // Prewarm is optional: a slow driver must not become a new arrival gate.
+  await Promise.race([r.compileAsync(group,cam,scene).catch(()=>{}),gap(1000)]);
+ }
  const resolution=setupResolution({quality,compact:mobile,r,canvas,resize:(w,h)=>{cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h,false);dirty()}});
  scene.background=new T.Color(0xcacbc4);
  const hemi=new T.HemisphereLight(0xfff8e9,0xa6a59c,1.18);scene.add(hemi);
@@ -71,6 +88,7 @@ async function start(){
  const [kit,gltf,lightmap,bg,rug,rugBump,weft,wallIrr,topIrr,fit,shell,groundEnvelope]=await Promise.all([makeKit(loader),loader.loadAsync(asset('house03.glb'),e=>{if(e.total)progress.value=10+65*e.loaded/e.total}),tex('daylight.webp'),tex('hillside-sky.webp',true),tex('wool.webp',true),tex('wool-normal.webp'),tex('plaster.webp'),tex('gallery.webp'),tex('soffit.webp'),fitJob,loader.loadAsync(asset('shell.glb')),loader.loadAsync(asset('ground-envelope.glb'))]);
  bg.mapping=T.EquirectangularReflectionMapping;scene.background=bg;scene.environment=bg;scene.environmentIntensity=.39;
  const model=gltf.scene;scene.add(model);kit.place("house03",model,scene);model.updateWorldMatrix(true,true);
+ for(const root of [model,shell.scene,groundEnvelope.scene])softenJoinery(root);
  rug.wrapS=rug.wrapT=rugBump.wrapS=rugBump.wrapT=T.RepeatWrapping;weft.wrapS=weft.wrapT=T.RepeatWrapping;
  const boxes=[],rayMeshes=[],cloth=[],applied=new Set(),doors=[];
  const glass=new T.MeshPhysicalMaterial({color:0xabbbad,roughness:.17,metalness:.06,opacity:.045,transparent:true,depthWrite:false,side:T.DoubleSide});
@@ -111,23 +129,27 @@ async function start(){
  finishes.forEach((f,i)=>{const b=document.createElement('button');b.title=b.ariaLabel=f.label;b.style.backgroundColor=f.color;b.onclick=()=>choose(i);$('swatches').append(b)});choose(0);
  // Near-field planting is drawn after the first usable indoor frame.
  let planting;
- const plant=()=>planting??=Promise.all([import('../model/hillside.js'),import('../model/exterior.js')]).then(([{buildHillside},{buildExterior}])=>{
- const hillside=buildHillside(T);scene.add(hillside);
+ const plant=()=>planting??=Promise.all([import('../model/hillside.js'),import('../model/exterior.js')]).then(async ([{buildHillside},{buildExterior}])=>{
+ await quiet(urgentOutside);
+ const hillside=buildHillside(T,{compact:mobile});softenLandscape(hillside);
+ await nextFrame();await quiet(urgentOutside);
  // Re-use the exact planting layout from the floor model without duplicating its schematic house or slabs.
- const sampleSite=new T.Group(),garden=new T.Group();buildExterior(T,sampleSite);
+ const sampleSite=new T.Group(),garden=new T.Group();buildExterior(T,sampleSite,{compact:mobile});
  for(const o of [...sampleSite.children[0].children]){if(o.isInstancedMesh||/Garden foliage|Woodland planting bed|Poolside mixed border|Tea garden gravel/.test(o.name))garden.add(o);
   else {o.geometry?.dispose();o.material?.dispose()}}
- scene.add(garden);garden.traverse(o=>{if(o.isMesh){rayMeshes.push(o);o.userData.planting=true}});
- r.shadowMap.needsUpdate=true;dirty()
+ softenLandscape(garden);await precompile(hillside);await nextFrame();await quiet(urgentOutside);
+ await precompile(garden);await quiet(urgentOutside);
+ scene.add(hillside,garden);garden.traverse(o=>{if(o.isMesh){rayMeshes.push(o);o.userData.planting=true}});
+ refreshAmbientShadow();
  }).catch(e=>{planting=null;console.warn('Garden planting is not available:',e)});
- window.addEventListener('model-material-ready',()=>{r.shadowMap.needsUpdate=true;dirty()});
+ window.addEventListener('model-material-ready',refreshAmbientShadow);
  const waterFrame=landscapeFinishes(model,bg,dirty,reduced||mobile);
- const wing=wings({fit,envelope:{shell,'ground-envelope':groundEnvelope},scene,loader,kit,glass,quality,mobile,rayMeshes,rug,rugBump,render:dirty,updateShadow:()=>{r.shadowMap.needsUpdate=true}});
+ const wing=wings({fit,envelope:{shell,'ground-envelope':groundEnvelope},scene,loader,kit,glass,quality,mobile,rayMeshes,rug,rugBump,render:dirty,updateShadow:refreshAmbientShadow,quiet,precompile});
  await wing.prepareEnvelope();
  const liftModel=finishEnvelope(scene,wing.fit,rayMeshes,glass);
  const privacy=privacyRooms(scene,scene.getObjectByName('House / shell'),wing.fit,rayMeshes);
- const nav=makeNavigation(wing.fit,boxes),ray=new T.Raycaster(),pointer=new T.Vector2();let layer=0,poseDirty=false;
- cam.position.set(.64,eye,1.08);let yaw=1.31,pitch=-.115,door=0,doorGoal=0,route=[],destination=null,face=null,requestId=0,loadingWing=false;
+ const nav=makeNavigation(wing.fit,boxes), planRoute=routePlanner(nav,wing.fit,boxes),ray=new T.Raycaster(),pointer=new T.Vector2();let layer=0,poseDirty=false;
+ cam.position.set(.64,eye,1.08);let yaw=1.31,pitch=-.115,door=0,doorGoal=0,route=[],destination=null,face=null,requestId=0,loadingWing=false,planning=false;
  const pose=()=>({x:cam.position.x,z:cam.position.z,l:layer}),pitchLimits=[-1.18,1.12];
  const motion=bindMotionLook({reduced,limits:pitchLimits,view:()=>({yaw,pitch}),state(next){
   if(next==='calibrating'||next==='on')face=null;
@@ -150,8 +172,9 @@ async function start(){
  if(en){text('motion-toggle','','Device look');text('motion-center','','Recenter');
   text('motion-guide','','On a phone or tablet, tap Device look and allow orientation access. Turn or tilt the device to look; tap the floor to walk. Tap Recenter to use the current device angle as your reference.')}
  function adjustLook(dy,dp){
+  if(!dy&&!dp)return;
   const next=clamp(pitch+dp,...pitchLimits);motion.nudge(dy,next-pitch);
-  yaw+=dy;pitch=next;poseDirty=true
+  yaw+=dy;pitch=next;poseDirty=true;lastTurn=performance.now();
  }
  const paintPose=()=>{cam.rotation.set(pitch,-yaw,0,'YXZ');cam.updateMatrixWorld();for(const [k,v] of Object.entries({yaw:yaw.toFixed(3),pitch:pitch.toFixed(3),x:cam.position.x.toFixed(2),z:cam.position.z.toFixed(2),y:cam.position.y.toFixed(3),layer:String(layer)}))set(canvas.dataset,k,v);poseDirty=false;dirty()};
  function turnTo(p,tilt=-.085){if(motion.follows)return;const dx=p.x-cam.position.x,dz=p.z-cam.position.z;face={yaw:Math.atan2(dx,-dz),pitch:tilt}}
@@ -165,12 +188,12 @@ async function start(){
   wing.activate(floor,id,p);const bathDoor=privacy.near(p),isOpen=bathDoor?bathDoor.goal===1:doorGoal===1;
   set($('door'),'hidden',!bathDoor&&!nearDoor());attr($('door'),'aria-pressed',String(isOpen));
   set($('door'),'textContent',bathDoor?(isOpen?t('閂浴室門','Close bathroom door'):t('開浴室門','Open bathroom door')):(isOpen?t('閂趟門','Close door'):t('開趟門','Open door')));
-  set(canvas.dataset,'walk',route.length||loadingWing?'moving':'idle');set(canvas.dataset,'door',door>.995?'open':door<.005?'closed':'sliding');
+  set(canvas.dataset,'walk',route.length||planning||loadingWing?'moving':'idle');set(canvas.dataset,'door',door>.995?'open':door<.005?'closed':'sliding');
   if(!lift?.locked())set($('tip'),'textContent',destination?t('步行前往：','Walking to ')+destination[en?'en':'zh']+t(' · 點畫面可停低',' · Tap to stop'):mobile?t('點地面行走 · 拖動轉身','Tap the floor to walk · Drag to look'):t('撳實滑鼠轉視角 · WASD 行走','Hold and move mouse to look · WASD to walk'));
   lift?.ui();
  }
  const marker=new T.Mesh(new T.RingGeometry(.091,.108,48),new T.MeshBasicMaterial({color:0xffebc3,side:T.DoubleSide,depthTest:false,transparent:true,opacity:.85}));marker.rotation.x=-Math.PI/2;marker.visible=false;scene.add(marker);
- cancelWalk=()=>{requestId++;route=[];destination=face=null;loadingWing=false;marker.visible=false;labels();dirty()};
+ cancelWalk=()=>{requestId++;route=[];destination=face=null;if(loadingWing)clearNotice();loadingWing=planning=false;marker.visible=false;labels();dirty()};
  function openDoor(v){if(!v&&layer===0&&Math.abs(cam.position.z+3.035)<.25&&cam.position.x>.76&&cam.position.x<4.30){notice('行開少少先閂門。','Move clear of the doorway first.');return}doorGoal=v?1:0;labels();dirty()}
  function nearDoor(){return layer===0&&Math.hypot(cam.position.x-1.73,cam.position.z+2.85)<2.15}
  function toggleDoor(){const p=pose(),d=privacy.near(p);cancelWalk();if(d){
@@ -178,24 +201,45 @@ async function start(){
    labels();dirty();
   }else if(nearDoor())openDoor(!doorGoal)}
  $('door').onclick=toggleDoor;
- const place=p=>{layer=p.l;cam.position.set(p.x,eye+surface(layer,p.x,p.z),p.z);paintPose()};
- function go(p,show=false,guide=false){const found=nav.path(pose(),p,guide||door>.98);if(!found){notice('呢度唔係通道。試吓點旁邊嘅地面。','No clear passage. Try the floor beside it.');return false}route=found;if(show){marker.position.set(p.x,surface(p.l,p.x,p.z)+.062,p.z);marker.visible=true}labels();return true}
+ const place=p=>{layer=p.l;cam.position.set(p.x,eye+surface(layer,p.x,p.z),p.z);paintPose();if($('cover').hidden)wing.ahead(p)};
+ async function go(p,show=false,guided=false){
+  const from=pose(),current=requestId;
+  planning=true;labels();
+  const found=await planRoute(from,p,guided||door>.98,()=>current===requestId);
+  if(current!==requestId)return null;
+  planning=false;
+  if(!found){notice('呢度唔係通道。試吓點旁邊嘅地面。','No clear passage. Try the floor beside it.');labels();return false}
+  route=found;if(show){marker.position.set(p.x,surface(p.l,p.x,p.z)+.062,p.z);marker.visible=true}labels();return true;
+ }
  async function visit(r,jump=false){
   if(lift.locked())return;
   cancelWalk();keys.clear();panel(false);const serial=requestId;destination=r;
   if($('cover').hidden&&['garden','pool','terrace'].includes(r.id))plant();
-  try{if(!wing.readyAt(r)){loadingWing=true;labels();notice('正在準備樓層傢俬…','Preparing the floor…');await wing.ensureAt(r)}if(serial!==requestId)return;loadingWing=false;clearTimeout(notice.timer);$('notice').textContent='';
+  try{if(jump&&!wing.readyAt(r)){loadingWing=true;labels();notice('正在準備樓層傢俬…','Preparing the floor…',0);await wing.ensureAt(r)}if(serial!==requestId)return;loadingWing=false;clearNotice();
    if(jump){place(r);const dx=r.tx-r.x,dz=r.tz-r.z;yaw=Math.atan2(dx,-dz);pitch=r.pitch??-.135;if(r.id==='foyer'&&new URLSearchParams(location.search).get('lift')==='1'){cam.position.set(3.54,eye,6.76);yaw=-Math.PI/2;pitch=-.04}destination=null;motion.recenter();paintPose();labels()}
-   else if(!go(r,false,true)){destination=null;labels()}else labels();
+   else{
+    if(r.l>layer)wing.preload(layer<2?'first':'second');
+    else if(!wing.readyAt(r))wing.preload(['ground',null,'first',null,'second'][r.l]);
+    if(await go(r,false,true)===false&&serial===requestId){destination=null;labels()}
+   }
   }catch(err){if($('cover').hidden){if(serial===requestId){cancelWalk();notice('樓層未能載入；可再選一次。','Floor unavailable. Choose the room to retry.')}}else throw err}
  }
- function warm(p){if(wing.readyAt(p)||loadingWing)return;loadingWing=true;labels();notice('正在準備前面嘅空間…','Preparing the space ahead…');wing.ensureAt(p).catch(()=>{cancelWalk();keys.clear();notice('樓層載入失敗，可在目錄重試。','Floor unavailable. Retry in the index.')}).finally(()=>{loadingWing=false;labels();dirty()})}
+ function warm(p){
+  if(wing.readyAt(p)||loadingWing)return;
+  const serial=requestId;
+  loadingWing=true;labels();notice('正在準備前面嘅空間…','Preparing the space ahead…',0);
+  wing.ensureAt(p).then(()=>{
+   if(serial===requestId){loadingWing=false;clearNotice();labels();dirty()}
+  },()=>{
+   if(serial===requestId){cancelWalk();keys.clear();notice('樓層載入失敗，可在目錄重試。','Floor unavailable. Retry in the index.')}
+  });
+ }
  $('route').onclick=()=>visit(byId[['pool','garden','terrace'].includes(where(pose()))?'living':'terrace']);
  directory({en,at:()=>({l:layer,id:where(pose())}),move:visit,stop:()=>{cancelLook();cancelWalk();keys.clear();panel(false)}});
  lift=liftRide({model:liftModel,pose,canvas,reduced,t,notice,prepare:wing.ensure,refresh:()=>{labels();dirty()},halt:()=>{cancelWalk();keys.clear();panel(false)},move:({x,y,z,l})=>{layer=l;cam.position.set(x,y,z);paintPose()},look:angle=>{if(!motion.follows)face={yaw:angle,pitch:0}}});
  const keysAllowed=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE'];
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelLook();keys.clear();panel(false);cancelWalk();return}if(guide.open||$('index').open||!keysAllowed.includes(e.code)||e.altKey||e.ctrlKey||e.metaKey)return;e.preventDefault();
-  if(e.code==='KeyE'){if(!e.repeat&&lift.key())return;if(!e.repeat&&(privacy.near(pose())||nearDoor()))toggleDoor();return}if(lift.locked()&&!['ArrowLeft','ArrowRight'].includes(e.code))return;cancelWalk();keys.add(e.code)});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
+  if(e.code==='KeyE'){if(!e.repeat&&lift.key())return;if(!e.repeat&&(privacy.near(pose())||nearDoor()))toggleDoor();return}if(lift.locked()&&!['ArrowLeft','ArrowRight'].includes(e.code))return;if(!keys.has(e.code)){cancelWalk();keys.add(e.code)}});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
  function tap(cx,cy){const b=canvas.getBoundingClientRect();pointer.set(2*(cx-b.left)/b.width-1,1-2*(cy-b.top)/b.height);ray.setFromCamera(pointer,cam);
   const visible=o=>{for(let k=o;k;k=k.parent)if(!k.visible)return false;return true};
   const hits=ray.intersectObjects(rayMeshes.filter(visible),false);if(!hits.length)return;const hit=hits[0],o=hit.object;
@@ -206,7 +250,7 @@ async function start(){
   const {x,y,z}=hit.point,normal=hit.face?.normal.clone().transformDirection(o.matrixWorld);if(!normal||Math.abs(normal.y)<.62)return;
   for(const l of [layer,...[0,1,2,3,4].filter(n=>n!==layer)]){
    if(Math.abs(y-surface(l,x,z))>(l%2?.215:.145)||!nav.inside(l,x,z,door>.98))continue;
-   panel(false);go({x,z,l},true);return
+  panel(false);go({x,z,l},true).catch(()=>notice('暫時未能計算路線。','Unable to plan a route.'));return
   }
  }
  const look=bindLook(canvas,{stop:cancelWalk,tap,turn(dx,dy,fps){
@@ -214,7 +258,7 @@ async function start(){
   // instead moves the scene with the hand or pointer.
   adjustLook((fps?1:-1)*dx*.0042,(fps?-1:1)*dy*.0037)
  }});
- cancelLook=look.cancel;
+ cancelLook=look.cancel;holdLook=()=>look.held;
  function tick(ms){requestAnimationFrame(tick);const dt=Math.min(.1,(ms-(tick.last??ms))/1000);tick.last=ms;if(document.hidden||!$('cover').hidden)return;
   const started=performance.now(),open=door>.98;let changed=false;
   if(lift.tick(dt))changed=true;
@@ -239,9 +283,10 @@ async function start(){
    yaw+=diff*mix;pitch+= (face.pitch-pitch)*mix;if(Math.abs(diff)<.005&&Math.abs(face.pitch-pitch)<.005)face=null;paintPose();changed=true}
   if(!route.length&&!destination&&marker.visible){marker.visible=false;changed=true}
   const tracked=guide.open||$('index').open?null:motion.tick(dt,yaw,pitch);
-  if(tracked){yaw=tracked.yaw;pitch=tracked.pitch;poseDirty=true}
+  if(tracked){yaw=tracked.yaw;pitch=tracked.pitch;poseDirty=true;lastTurn=performance.now()}
   if(poseDirty)paintPose();
   if(changed){labels();dirty()}if(quality.mode!=='smooth'&&waterFrame(ms,canvas.dataset.zone))dirty();
+  if(ambientShadow&&!looking()){ambientShadow=false;r.shadowMap.needsUpdate=true;dirty()}
   if(redraw){redraw=false;r.render(scene,cam);resolution.observe(ms,performance.now()-started,changed||look.moving||!!tracked)}
  }
  paintPose();labels();
@@ -252,11 +297,15 @@ async function start(){
  await new Promise(resolve=>requestAnimationFrame(resolve));
  redraw=false;r.render(scene,cam);$('cover').hidden=true;$('tools').hidden=false;$('motion-controls').hidden=!mobile;canvas.dataset.ready='true';
  requestAnimationFrame(tick);
- const idle=(fn)=>typeof requestIdleCallback==='function'?requestIdleCallback(fn,{timeout:1200}):setTimeout(fn,0);
- // Let the input-ready frame paint, and don't begin background work during the first swipe.
- setTimeout(function prepareSurroundings(){
-  if(document.hidden||look.held||keys.size||route.length){setTimeout(prepareSurroundings,450);return}
-  idle(()=>{plant();wing.preloadGround().catch(()=>{})})
- },1300);
+ wing.ahead(pose());
+ function defer(fn,delay){
+  setTimeout(function whenIdle(){
+   if(document.hidden||looking()||keys.size||route.length||planning||loadingWing){setTimeout(whenIdle,420);return}
+   fn();
+  },delay);
+ }
+ // Don't assemble vegetation and a furnished floor in the same frame.
+ defer(()=>plant(),1100);
+ defer(()=>{if(layer===0)wing.preload('ground')},2600);
 }
 start().catch(err=>{console.error('House showroom:',err);fallback()});

@@ -27,7 +27,7 @@ export function dressWing(key,g,scene,render,stock,materials){
    const im=new T.Mesh(new T.PlaneGeometry(w*.87,h*.85),images[i]);im.position.z=.025;board.add(im);
   }
   print(-2.91,1.64,3.075,1.26,.90,0,0);print(-4.13,1.64,4.04,.83,.67,Math.PI/2,1);print(.166,1.70,4.17,.97,.72,Math.PI/2,0);
-  cloneAt(g,scene.getObjectByName('SM_KG_GuestBedsideLamp0'),'Study brass task lamp',-3.40,4.36,.759,.13,.32,.47,.32);
+  cloneAt(g,g.getObjectByName('SM_KG_GuestBedsideLamp0')||scene.getObjectByName('SM_KG_GuestBedsideLamp0'),'Study brass task lamp',-3.40,4.36,.759,.13,.32,.47,.32);
   for(let i=0;i<3;i++)stock.put(g,'book','Study folio',-2.45+i*.013,.760+i*.032,4.57-i*.014,.275-i*.014,.032,.20-i*.013,i*.042);
   const stool=scene.getObjectByName('SM_EXT_LoungeChair_0');cloneAt(g,stool,'West garden lounge 1',-10.05,-3,-.061,-.6,.89,.79,.94);
   cloneAt(g,stool,'West garden lounge 2',-12,-3.60,-.061,2.5,.89,.79,.94);

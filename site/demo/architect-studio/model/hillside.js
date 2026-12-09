@@ -15,7 +15,7 @@ function height(x,z){
  const detail=.20*Math.sin(x*.43+z*.25)+.17*Math.cos(z*.67-x*.1)+.35*Math.sin(z*.27-.4);
  return -1.62-Math.max(0,d*(.105+.046*Math.sin(x*.20)) - detail*Math.min(1,d/3)) - 1.03*Math.max(0,r-.76)*4;
 }
-export function buildHillside(T){
+export function buildHillside(T,{compact=false}={}){
  const g=new T.Group();g.name='Surrounding hillside · illustrative landscape';
  let seed=31590;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const range=(a,b)=>a+rand()*(b-a), col=new T.Color(), grassLo=new T.Color(0xbed1b1),grassHi=new T.Color(0xe1e2c8),granite=new T.Color(0xc5beb0);
@@ -53,9 +53,10 @@ export function buildHillside(T){
   const at=(p,r,k)=>p.clone().addScaledVector(u,r*Math.cos(k*TAU/5)).addScaledVector(v,r*Math.sin(k*TAU/5));
   for(let k=0;k<5;k++){const p=at(a,ra,k),q=at(a,ra,k+1),s=at(b,rb,k),t=at(b,rb,k+1);tri(wood,p,q,t,tone);tri(wood,p,t,s,tone)}
  }
- function spray(p,size,yaw,pitch,shade){
+ function spray(p,size,yaw,pitch,shade,keep){
   const u=V(Math.cos(yaw),0,Math.sin(yaw)).multiplyScalar(size),v=V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(size*range(.76,1.07));
   const normal=v.clone().cross(u).normalize();if(normal.y<0)normal.negate();normal.lerp(V(0,1,0),.68).normalize();const tile=Math.floor(rand()*4),b=fol.p.length/3;
+  if(!keep)return; // Still consume the same random draws; positions stay consistent.
   for(const [a,s]of [[0,0],[1,0],[1,1],[0,1]]){const q=p.clone().addScaledVector(u,a-.5).addScaledVector(v,s-.5);fol.p.push(...q.toArray());fol.n.push(...normal.toArray());fol.c.push(shade*.99,shade,shade*.93);fol.uv.push(((tile%2)+a)*.5,((tile>>1)+s)*.5)}
   fol.i.push(b,b+1,b+2,b,b+2,b+3);
  }
@@ -70,7 +71,7 @@ export function buildHillside(T){
    const count=shrub?9:12;
    for(let k=0;k<count;k++){const az=k*2.4+a,dist=Math.sqrt((k+.4)/count)*w*.52;
     const p=V(tip.x+dist*Math.cos(az),tip.y+h*(range(-.11,.045)-.09*dist/w),tip.z+dist*Math.sin(az));
-    spray(p,w*(shrub?range(.62,1.03):range(.62,.93)),az+range(-.7,.7),range(.36,1.38)*(k%3===0?-1:1),range(.78,1.18));}
+    spray(p,w*(shrub?range(.62,1.03):range(.62,.93)),az+range(-.7,.7),range(.36,1.38)*(k%3===0?-1:1),range(.78,1.18),!compact||(j+k)%4!==3);}
   }
  }
  for(const [x,z,h]of [[-19,-5.5,2.9],[-19.7,-1.1,2.15],[-12,-9.7,2.9],[-9.9,-10.9,2.3],[-5,-12.8,3.3],[-2.6,-13.0,2.5],[5,-10.6,2.31],[7.5,-10.2,1.85],[26.4,-2.4,2.55],[23,3.2,2.2],[20.7,4.4,1.83],[-11,4.6,2.25],[-14,4.2,1.7],[-5.7,10.3,1.85]]){
@@ -93,7 +94,7 @@ export function buildHillside(T){
  function packed(batch){const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(batch.p,3));o.setAttribute('color',new T.Float32BufferAttribute(batch.c,3));if(batch.i){o.setIndex(batch.i);o.setAttribute('normal',new T.Float32BufferAttribute(batch.n,3));o.setAttribute('uv',new T.Float32BufferAttribute(batch.uv,2))}else o.computeVertexNormals();return o}
  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});layer('Granite outcrops',packed(stones),solid);layer('Woodland branches',packed(wood),solid);
  let map=null;
- if(typeof document!=='undefined'){map=new T.TextureLoader().load(new URL('./planting/leaf-sprays.webp',import.meta.url).href,()=>globalThis.dispatchEvent?.(new Event('model-material-ready')));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;}
- layer('Broadleaf thickets · Poly Haven tree atlas',packed(fol),new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.22,alphaToCoverage:true,side:T.DoubleSide}),true);
+ if(typeof document!=='undefined'){map=new T.TextureLoader().load(new URL('./planting/leaf-sprays.webp',import.meta.url).href,()=>globalThis.dispatchEvent?.(new Event('model-material-ready')));map.colorSpace=T.SRGBColorSpace;map.anisotropy=compact?2:4;}
+ layer('Broadleaf thickets · Poly Haven tree atlas',packed(fol),new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.22,alphaToCoverage:!compact,side:T.DoubleSide}),!compact);
  return g;
 }

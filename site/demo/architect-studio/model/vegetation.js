@@ -5,7 +5,7 @@ import data from './planting/small-tree-data.js';
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
 function shorts(s){return new Int16Array(bytes(s).buffer)}
 let atlas;
-function plantGeometry(T){
+function plantGeometry(T,compact){
  const wood=new T.BufferGeometry(), v=shorts(data.wood), rgb=bytes(data.rgb), linear=new Float32Array(rgb.length);
  const col=new T.Color();
  for(let i=0;i<rgb.length;i+=3){col.setRGB(rgb[i]/255,rgb[i+1]/255,rgb[i+2]/255,T.SRGBColorSpace);col.toArray(linear,i)}
@@ -21,6 +21,7 @@ function plantGeometry(T){
   const span=.26+.0014*source[k+6]+random()*.10;a.multiplyScalar(span*.52);b.multiplyScalar(span*.64);
   const tile=Math.floor(random()*4),u0=(tile%2)/2,v0=(tile<2?.5:0);
   const shade=.65+(.26*Math.min(1,Math.max(0,(y-1.55)/3)))+random()*.30;
+  if(compact&&(k/7)%5===4)continue;
   const tilt=n.clone().lerp(up,.68).normalize();const start=pos.length/3;
   for(const [u,w] of [[0,0],[1,0],[1,1],[0,1]]){
    const aa=u*2-1,bb=w*2-1;
@@ -32,11 +33,11 @@ function plantGeometry(T){
  for(const [name,arr,size] of [['position',pos,3],['normal',norm,3],['color',tint,3],['uv',uv,2]])sprigs.setAttribute(name,new T.Float32BufferAttribute(arr,size));
  sprigs.setIndex(idx);return {wood,sprigs};
 }
-export function addTrees(T,group,positions){
+export function addTrees(T,group,positions,{compact=false}={}){
  if(!positions.length)return;
- if(!atlas){atlas=new T.TextureLoader().load(new URL('./planting/leaf-sprays.webp',import.meta.url).href,()=>window.dispatchEvent(new Event('model-material-ready')));atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4}
- const {wood,sprigs}=plantGeometry(T), woodMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
- const foliageMat=new T.MeshLambertMaterial({map:atlas,vertexColors:true,alphaTest:.17,alphaToCoverage:true,side:T.DoubleSide});
+ if(!atlas){atlas=new T.TextureLoader().load(new URL('./planting/leaf-sprays.webp',import.meta.url).href,()=>window.dispatchEvent(new Event('model-material-ready')));atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=compact?2:4}
+ const {wood,sprigs}=plantGeometry(T,compact), woodMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
+ const foliageMat=new T.MeshLambertMaterial({map:atlas,vertexColors:true,alphaTest:.17,alphaToCoverage:!compact,side:T.DoubleSide});
  const skeleton=new T.InstancedMesh(wood,woodMat,positions.length),foliage=new T.InstancedMesh(sprigs,foliageMat,positions.length);
  const obj=new T.Object3D();positions.forEach(([x,z,h],i)=>{
   obj.position.set(x,-.07,z);obj.rotation.y=(i*2.4+.45);const s=h/4.55;obj.scale.set(s*(1+(i%3)*.04),s,s);obj.updateMatrix();
