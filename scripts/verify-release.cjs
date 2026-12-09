@@ -47,6 +47,8 @@ check('Showcase has six descriptive actions, one link per card and visible fille
  require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'assets/demo-cards.js'),'utf8'),sandbox);
  const container={innerHTML:'',querySelectorAll(){return []}};
  sandbox.window.FlowDemoCards.render(container,'zh');
+ const fallback=home.match(/<div class="service-grid" id="service-grid">([\s\S]*?<\/article>)<\/div>\s*<noscript>/);
+ assert.equal(fallback?.[1],container.innerHTML,'Static and bilingual-rendered Showcase use the same card markup');
  assert.equal((container.innerHTML.match(/<a /g)||[]).length,6);
  for(const label of ['試用排班系統','試用瑜伽預約','開啟餐廳助手','試用外展工作台'])assert(container.innerHTML.includes(label));
  assert(container.innerHTML.includes('architect-studio-showcase'));
@@ -54,6 +56,10 @@ check('Showcase has six descriptive actions, one link per card and visible fille
    sandbox.window.FlowDemoCards.render(container,lang);
    const card=container.innerHTML.match(/<article id="aurelle-showcase"[^>]*>[\s\S]*?<\/article>/);
    assert(card?.[0].includes('id="aurelle-case"'));
+   assert(card[0].includes('<h3>Aurelle Ring Studio</h3>'));
+   const studio=container.innerHTML.match(/<article id="architect-studio-showcase"[^>]*>[\s\S]*?<\/article>/);
+   assert(studio?.[0].includes(lang==='zh'?'<h3>靜築 Stillform Architects</h3>':'<h3>Stillform Architects</h3>'));
+   assert(studio[0].includes('href="/demo/architect-studio/"'));
    assert(container.innerHTML.includes(label));
    assert.equal((container.innerHTML.match(/href="\/demo\/aurelle\/"/g)||[]).length,1);
  }
