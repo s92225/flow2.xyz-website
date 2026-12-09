@@ -42,7 +42,8 @@ check('Contact uses the owner-confirmed WhatsApp number with an email fallback',
  const js=fs.readFileSync(path.join(root,'assets/simple.js'),'utf8');assert(js.includes('https://wa.me/85263111207?text='));assert(js.includes('mailto:info@flow2.xyz'));assert(!js.includes('85200000000'));
 });
 check('Showcase has six descriptive actions, one link per card and visible filled CTAs',()=>{
- assert(home.includes('data-copy="services.title">Showcase</h2>'));
+ assert(home.includes('data-copy="services.title">網站與業務系統</h2>'));
+ assert(home.includes('data-copy="services.body">親手試用互動網站、CRM、聊天助手、預約及排班工具。'));
  const sandbox={window:{},IntersectionObserver:class{observe(){} disconnect(){}}};
  require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'assets/demo-cards.js'),'utf8'),sandbox);
  const container={innerHTML:'',querySelectorAll(){return []}};

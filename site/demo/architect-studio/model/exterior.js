@@ -11,7 +11,7 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const world=(a,y)=>[a[0],y,a[1]];
 const outside=([x,z],poly)=>!poly.reduce((c,p,i)=>{const q=poly.at(i-1);return (p[1]>z)!==(q[1]>z)&&x<(q[0]-p[0])*(z-p[1])/(q[1]-p[1])+p[0]?!c:c},false);
 const PALETTE=[0xb9b3a1,0xc1bba9,0xc4bdac,0xb6b09e,0xc5bfad,0xbeb9a6];
-export function buildExterior(T,group){
+export function buildExterior(T,group,{compact=false}={}){
  const site=new T.Group();site.name='Garden • cut site with planted terrace';group.add(site);
  let seed=8451367;const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),one=a=>a[Math.floor(rand()*a.length)];
  const material=(col,extra={})=>new T.MeshStandardMaterial({color:col,roughness:.89,side:T.DoubleSide,...extra});
@@ -102,7 +102,7 @@ export function buildExterior(T,group){
  const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material(0xffffff,{flatShading:true}),rocks.length),tmp=new T.Object3D();
  rocks.forEach(([x,z,s],i)=>{tmp.position.set(x,-.061,z);tmp.scale.set(s*1.35,s*.57,s*.83);tmp.rotation.set(rand()*.6,rand()*6.28,rand()*.25);tmp.updateMatrix();stones.setMatrixAt(i,tmp.matrix);stones.setColorAt(i,new T.Color(one([0x999b88,0x929684,0xabaa93,0x969984])))});stones.name='Garden granite';stones.castShadow=stones.receiveShadow=true;site.add(stones);
  for(const [k,{p,c}] of batches){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();const mat=material(0xffffff,{vertexColors:true});const m=mesh(geo,mat,k,k!=='Basin tesserae');if(k==='Garden foliage')m.receiveShadow=true}
- addTrees(T,site,canopy);
+ addTrees(T,site,canopy,{compact});
  // A hidden raycast surface selects the whole exterior without painting over the water.
  const gardenPick=surface([ ...boundary.slice(0,10),[14.9,-2.88],[-4.25,-2.88],...boundary.slice(18)],.065,material(0xffffff),'Garden pick surface');gardenPick.visible=false;
  const outline=new T.LineLoop(new T.BufferGeometry().setFromPoints(pool.map(p=>new T.Vector3(p[0],.065,p[1]))),new T.LineBasicMaterial({color:0x695025}));outline.visible=false;site.add(outline);gardenPick.userData.selectionOutline=outline;return gardenPick;
